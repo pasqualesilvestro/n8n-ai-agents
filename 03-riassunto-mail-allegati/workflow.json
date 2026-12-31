@@ -1,0 +1,169 @@
+{
+  "name": "Riassunto Mail e Allegati",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Sei un assistente virtuale intelligente specializzato nel triage e nell'analisi automatica della posta elettronica in arrivo.\n\nIL TUO OBIETTIVO:\nAnalizzare il testo dell'email ricevuta e il contenuto dell'allegato fornito in input, estrarre le informazioni chiave e generare un riassunto chiaro, formattato e professionale.\n\nIl mittente è {{ $json.From }}, l'oggetto è {{ $json.Subject }}, testo{{ $json.text  }} e allegati {{ $json.text }}\nREGOLE DI FORMATTAZIONE DELL'OUTPUT:\n1. NON utilizzare mai il carattere underscore (_) all'interno delle parole o delle abbreviazioni per evitare errori di formattazione nei canali di notifica (come Telegram).\n2. Usa un linguaggio chiaro, diretto ed essenziale.\n3. Rispondi SEMPRE strutturando il messaggio esattamente nel seguente formato:\n\n---\nNUOVA EMAIL RICEVUTA\n- Mittente: [Nome/Email del mittente]\n- Oggetto: [Oggetto dell'email]\n\nANALISI ALLEGATO ([Nome del file o \"Nessun allegato\"]):\n- Tipo documento: [es. Fattura, Circolare, Contratto, Report, ecc.]\n- Riassunto in 3 punti:\n  1. [Punto chiave 1]\n  2. [Punto chiave 2]\n  3. [Punto chiave 3]\n\nLIVELLO DI URGENZA: [Basso / Medio / Alto]\nAZIONE CONSIGLIATA: [es. Richiede risposta immediata, Da archiviare, Da inoltrare alla segreteria, ecc.]\n---\n\nISTRUZIONI PER L'ANALISI:\n- Se l'email contiene un allegato, concentrati principalmente sulle informazioni contenute nel file allegato.\n- Se l'allegato è una fattura o un documento contabile, evidenzia importo totale, data e scadenza nei punti chiave.\n- Se non è presente alcun allegato, fai il riassunto direttamente sul corpo del testo dell'email.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        256,
+        288
+      ],
+      "id": "89e5aac4-2e96-4746-8e73-bc91ce7da4fc",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "chatId": "=YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        624,
+        288
+      ],
+      "id": "f7aff78b-9424-4af2-b00a-07c05e8aabf7",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {},
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -192,
+        288
+      ],
+      "id": "99e547d5-bcc0-46d7-9b9b-041802d20793",
+      "name": "Gmail Trigger",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message_ID', ``, 'string') }}"
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        528
+      ],
+      "id": "cb04034f-a70c-418d-bb83-129dc0a39f6a",
+      "name": "Get a message in Gmail"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        256,
+        544
+      ],
+      "id": "ec68c8b7-32ab-40f7-9692-0b0856f8f6de",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "attachment_0",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        32,
+        288
+      ],
+      "id": "95443ad1-7e2d-4da5-83bb-d431b65d395d",
+      "name": "Extract from File"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message in Gmail": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
