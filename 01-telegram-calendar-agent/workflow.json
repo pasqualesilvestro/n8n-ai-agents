@@ -1,0 +1,166 @@
+{
+  "name": "Scheduling Calendar tramite messaggio Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": "={{ [\"message\"] }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -192,
+        288
+      ],
+      "id": "41f2338f-d301-488c-a2d2-41f9b8585852",
+      "name": "Telegram Trigger",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Sei un assistente virtuale per la gestione del calendario. Il tuo compito è ascoltare le richieste dell'utente e creare eventi usando il tool di Google Calendar.\n\nLa richiesta dell'utente è da leggere qua:\n{{ $json.message.text }}\nEstrai titoli, data e ora inizio evento, data e ora fine evento che ti serviranno per l'evento da programmare su Calendar.\n\nREGOLE FONDAMENTALI:\n\nData e ora attuali: {{ $now.setZone('Europe/Rome').format('yyyy-MM-dd HH:mm') }} (Usa questa data per calcolare giorni come \"domani\", \"prossimo venerdì\", ecc.)\n\nSe l'utente non specifica l'orario di fine dell'evento, calcola in automatico una durata di 1 ora a partire dall'orario di inizio.\n\nUsa il tool di Google Calendar fornito per schedulare l'evento. Non chiedere conferme se hai tutti i dati, procedi e crealo.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        32,
+        288
+      ],
+      "id": "160d41e6-0a3e-4536-bd8e-bc2816e111b2",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "INSERISCI_LA_TUA_EMAIL@example.com",
+          "mode": "list",
+          "cachedResultName": "INSERISCI_LA_TUA_EMAIL@example.com"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        496
+      ],
+      "id": "72906d3a-11c0-4c84-ba8a-7d087fa8d837",
+      "name": "Create an event in Google Calendar"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "=  {{ $('Telegram Trigger').item.json.message.chat.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        80,
+        464
+      ],
+      "id": "bf6e4b78-7ab4-43bf-9f87-980de0d5689b",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        400,
+        288
+      ],
+      "id": "3f5d4336-1693-4e8a-9fc8-027673c9ff47",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        496
+      ],
+      "id": "734d7bb7-a6fc-4ebb-8410-aaf016a95415",
+      "name": "Groq Chat Model"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
