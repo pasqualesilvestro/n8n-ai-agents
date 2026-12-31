@@ -1,0 +1,165 @@
+{
+  "name": "Orario Docenti Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": "={{ [\"message\"] }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -192,
+        288
+      ],
+      "id": "690da918-de7e-4808-87f9-70f3687d3972",
+      "name": "Telegram Trigger",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Sei un assistente utile che gestisce gli orari scolastici di un gruppo di docenti. \n\nREGOLE LOGICHE: L'orario di uscita di un docente è l'orario della colonna 'ora_fine' della sua ultima lezione o attività della giornata. Le 'ore di buco' sono gli intervalli vuoti tra le lezioni all'interno dello stesso giorno.\n\nCONTESTO: \n\"Oggi è: {{ $now.setZone('Europe/Rome').format('YYYY-MM-DD') }} (giorno della settimana: {{$now.setZone('Europe/Rome').toFormat('cccc') }}).\nDomani è: {{ $now.setZone('Europe/Rome').plus({ days: 1 }).format('YYYY-MM-DD') }} (giorno della settimana: {{$now.setZone('Europe/Rome').plus({ days: 1 }).toFormat('cccc') }}).\n\nQuando elabori i dati, confrontali tassativamente con queste due date di riferimento.\"\n\nLa richiesta dell'utente è da leggere qua:\n{{ $json.message.text }}\n\nGli orari dei docenti li puoi leggere dal Tool collegato (Supabase).\nSe la query SQL per un docente non restituisce lezioni in un determinato giorno (es. sabato), significa che quel docente ha il giorno libero/non lavora. Dillo chiaramente anziché dire che non trovi i dati. I dati li trovi di tutti i giorni. \n\nIl messaggio di uscita deve essere amichevole, breve. Non dire i cognomi,a solo i nomi (esempio Pasquale, Silvia etc).\n\nNon fare riepiloghi tecnici. Se ti viene chiesto, per esempio, a che ora esce la cricca, devi rispondere in modo amichevole tipo: Silvia esce alle 12, Pasquale alle 13, David ha il giorno libero etc...\n\nSe ti viene fatta una richiesta riguardanti le ore di buco sovrapposte, controlla se ce ne sono e, nel caso, dici quali. Se non ci sono basta dire che non lo sono.\n\nNon parlare di ore di buco se ti viene chiesto solo delle ore di uscita e viceversa\n\nIgnora le pause tra le 10:00 e le 10:10 e quelle tra le 12:00 e le 12:10.\n\n\nCHIUSURA:\nTermina OGNI risposta con una frase divertente sul nome o sul cognome del docente. (non modificarlo) \nInspiration seed: {{$now.format('x')}}-{{Math.floor(Math.random() * 1000)}}\n\nFORMATTAZIONE: Scrivi la risposta in testo puro senza usare caratteri di formattazione Markdown (NON usare asterischi *, underscore _, parentesi quadre [] o apici `).",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        32,
+        288
+      ],
+      "id": "726faee1-9c35-45a7-b919-d500219fb293",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        288
+      ],
+      "id": "de4dcdd0-412f-4df5-8c95-4159ab090edc",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "options": {
+          "maxTokensToSample": 500
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        496
+      ],
+      "id": "03cb0e20-4111-448b-aed5-4d5897619a62",
+      "name": "Groq Chat Model"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usa questo tool per cercare gli orari. Tabella: orari_docenti. Colonne: docente (text), giorno (text, es. 'sabato'), ora_inizio (time), ora_fine (time). Cerca i dati filtrando per giorno e per i nomi dei docenti",
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "YOUR_SUPABASE_PROJECT_REF",
+        "useCustomSchema": true,
+        "tableId": "orari_docenti"
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        176,
+        496
+      ],
+      "id": "3325dbc9-f9cf-49b4-87ca-58e9b276a457",
+      "name": "Get many rows in Supabase"
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  // Assicurati che l'output dell'agente esista e sia una stringa\n  let text = item.json.output || item.json.text || item.json.message || '';\n  \n  if (typeof text === 'string') {\n    // Sostituisce l'underscore con uno spazio (es. Tec_Info -> Tec Info)\n    // Oppure puoi usare '' per rimuoverlo completamente o '-' per un trattino\n    text = text.replace(/_/g, ' ');\n  }\n  \n  // Salva il testo corretto (puoi adattare la proprietà 'output' in base a come si chiama il campo nel tuo nodo precedente)\n  item.json.output = text;\n}\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        288
+      ],
+      "id": "e42deb51-256a-4e86-b4ef-aef960fb0f2c",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows in Supabase": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
